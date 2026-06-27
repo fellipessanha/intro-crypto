@@ -23,7 +23,7 @@ defmodule PrimeGenerator do
   defp factor_twos(d, r), do: {d, r}
 
   defp witness_ok?(a, d, r, n) do
-    x = pow_mod(a, d, n)
+    x = Utils.pow_mod(a, d, n)
 
     if x == 1 or x == n - 1 do
       true
@@ -33,14 +33,5 @@ defmodule PrimeGenerator do
         if x == n - 1, do: {:halt, :ok}, else: {:cont, x}
       end) == :ok
     end
-  end
-
-  @doc "Fast modular exponentiation: base^exp rem mod, without building base^exp."
-  def pow_mod(base, exp, mod), do: do_pow_mod(rem(base, mod), exp, mod, 1)
-  defp do_pow_mod(_b, 0, _m, acc), do: acc
-
-  defp do_pow_mod(b, exp, m, acc) do
-    acc = if rem(exp, 2) == 1, do: rem(acc * b, m), else: acc
-    do_pow_mod(rem(b * b, m), div(exp, 2), m, acc)
   end
 end

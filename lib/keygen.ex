@@ -10,9 +10,9 @@ defmodule KeyHandler do
     new(prime, generator)
   end
 
-  defp new(prime, generator) do
+  def new(prime, generator) do
     private = :rand.uniform(prime - 1)
-    public = Integer.pow(generator, private) |> rem(prime)
+    public = Utils.pow_mod(generator, private, prime)
 
     %__MODULE__{
       prime: prime,
