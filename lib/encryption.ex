@@ -21,14 +21,14 @@ defmodule Encryption do
         exponent
       )
       when is_number(message) do
-    c1 = UsedGroup.apply_operation(generator, exponent, prime)
+    c1 = UsedGroup.apply_operation(generator, exponent, prime: prime)
     c2 = message * Utils.pow_mod(target_public, exponent, prime)
     {c1, c2}
   end
 
   @spec decrypt({number(), number()}, struct()) :: number()
   def decrypt({c1, c2}, %UsedGroup{private: private, generator: %{prime: prime}}) do
-    shared_inverse = UsedGroup.apply_inverse(c1, private, prime)
+    shared_inverse = UsedGroup.apply_inverse(c1, private, prime: prime)
 
     (c2 * shared_inverse) |> rem(prime)
   end

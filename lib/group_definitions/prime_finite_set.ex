@@ -22,7 +22,7 @@ defmodule GroupDefinitions.PrimeFiniteSet do
 
   defp new(prime, generator) do
     private = :rand.uniform(prime - 1)
-    public = apply_operation(generator, private, prime)
+    public = apply_operation(generator, private, prime: prime)
 
     %__MODULE__{
       generator: %{generator: generator, prime: prime},
@@ -32,9 +32,9 @@ defmodule GroupDefinitions.PrimeFiniteSet do
   end
 
   @impl true
-  def apply_operation(base, exp, prime, _ \\ []), do: Utils.pow_mod(base, exp, prime)
+  def apply_operation(base, exp, prime: prime), do: Utils.pow_mod(base, exp, prime)
 
   @impl true
-  def apply_inverse(base, exp, prime, _ \\ []),
+  def apply_inverse(base, exp, prime: prime),
     do: Utils.pow_mod(base, exp, prime) |> Utils.modular_inverse(prime)
 end

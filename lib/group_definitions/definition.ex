@@ -6,21 +6,21 @@ defmodule GroupDefinitions.Definition do
   """
   @typedoc "denotes an element that must of the group's set"
   @type element :: term()
-  @type key_handler :: struct()
 
-  @callback new(input :: list()) :: key_handler()
+  @enforce_keys [:generator, :public, :private]
+  defstruct [:generator, :public, :private]
+
+  @callback new(input :: list()) :: __MODULE__
 
   @callback apply_operation(
               left :: element(),
               right :: element(),
-              base :: element(),
               opts :: list()
             ) ::
               element()
   @callback apply_inverse(
               left :: element(),
               right :: element(),
-              base :: element(),
               opts :: list()
             ) ::
               element()
