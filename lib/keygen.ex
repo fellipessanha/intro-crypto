@@ -1,6 +1,6 @@
 defmodule KeyHandler do
-  @enforce_keys [:prime, :generator, :public, :private]
-  defstruct [:prime, :generator, :public, :private]
+  @enforce_keys [:generator, :public, :private]
+  defstruct [:generator, :public, :private]
 
   @prime_size Bitwise.<<<(1, 64)
 
@@ -15,8 +15,7 @@ defmodule KeyHandler do
     public = Utils.pow_mod(generator, private, prime)
 
     %__MODULE__{
-      prime: prime,
-      generator: generator,
+      generator: %{generator: generator, prime: prime},
       public: public,
       private: private
     }
