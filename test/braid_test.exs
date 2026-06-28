@@ -33,9 +33,6 @@ defmodule BraidTest do
 
     %Braid{bits: compose_bits, data: data} = Braid.compose(braid1, braid2)
 
-    require IEx
-    IEx.pry()
-
     assert compose_bits == braid1.bits
     assert data == <<braid1.data::bitstring, braid2.data::bitstring>>
   end
@@ -59,5 +56,16 @@ defmodule BraidTest do
     for {input, inverted} <- candidates do
       assert Braid.invert(input) == inverted
     end
+  end
+
+  test "random word generates something that makes sense" do
+    word_size = 80
+    braid_size = 100
+    braid = Braid.random_word(braid_size, word_size)
+
+    %Braid{braid_size: ^braid_size, bits: bits, data: data} = braid
+
+    assert bit_size(data) |> rem(braid_size) == bits
+    assert Braid.free_reduce(braid) == braid
   end
 end

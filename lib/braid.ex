@@ -35,17 +35,35 @@ defmodule Braid do
   end
 
   def random_letter(n) do
-    <<:rand.uniform(n)::size(n)>>
+    value = :rand.uniform(n) - 1
+    <<value::size(bits_for(n))>>
   end
 
   def random_word(n, word_size) do
-    data = for _ <- word_size, do: random_letter(n)
-    %__MODULE__{braid_size: n, bits: bits_for(n), data: data}
+    n_bits = bits_for(n)
+
+    data =
+      for _ <- 1..word_size, reduce: <<>> do
+        <<>> ->
+          value = :rand.uniform(n) - 1
+          <<value::size(n_bits)>>
+
+        <<last::size(^n_bits)>> ->
+          value =
+            case :rand.uniform(n) - 2 do
+              x when bxor(x, 1) == last -> n - 1
+              x -> x
+            end
+
+          <<value::size(n_bits)>>
+      end
+
+    %__MODULE__{braid_size: n, bits: n_bits, data: data}
   end
 
   @doc "Free reduction: cancel adjacent inverse pairs."
   @spec free_reduce(t()) :: t()
-  def free_reduce(%__MODULE__{bits: bits, data: data}) do
+  def free_reduce(%__MODULE__{bits: bits, braid_size: braid_size, data: data}) do
     letters = for <<l::size(^bits) <- data>>, do: l
     reduced = do_reduce(letters, [])
 
@@ -54,7 +72,7 @@ defmodule Braid do
         acc -> <<acc::bitstring, l::size(bits)>>
       end
 
-    %__MODULE__{bits: bits, data: out}
+    %__MODULE__{bits: bits, braid_size: braid_size, data: out}
   end
 
   defguard inverse_letter?(left, right) when bxor(left, right) == 1
