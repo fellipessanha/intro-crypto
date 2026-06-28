@@ -8,8 +8,8 @@ defmodule Braid do
 
   import Bitwise
 
-  defstruct [:bits, :data]
-  @type t :: %__MODULE__{bits: pos_integer(), data: bitstring()}
+  defstruct [:bits, :braid_size, :data]
+  @type t :: %__MODULE__{bits: pos_integer(), braid_size: pos_integer, data: bitstring()}
 
   @spec bits_for(pos_integer()) :: pos_integer()
   def bits_for(n) when n >= 2 do
@@ -19,19 +19,28 @@ defmodule Braid do
   def bits_for(_), do: 1
 
   defp as_list(%__MODULE__{bits: bits, data: data}) do
-    letters = for <<l::size(^bits) <- data>>, do: l
+    for <<letter::size(^bits) <- data>>, do: letter
   end
 
-  @spec new(pos_integer(), bitstring()) :: t()
+  @spec new(pos_integer(), list()) :: t()
   def new(n, data) do
     braid_bitsize = bits_for(n)
-    evaluating = rem(bit_size(data), braid_bitsize)
 
-    if evaluating != 0 do
-      {:error, "input braid does not match input braid size"}
+    if Enum.map(data, fn i -> i < n end) |> Enum.all?() do
+      bitstring_data = for letter <- data, into: <<>>, do: <<letter::size(braid_bitsize)>>
+      {:ok, %__MODULE__{braid_size: n, bits: braid_bitsize, data: bitstring_data}}
     else
-      {:ok, %__MODULE__{bits: n, data: data}}
+      {:error, "input braid does not match input braid size"}
     end
+  end
+
+  def random_letter(n) do
+    <<:rand.uniform(n)::size(n)>>
+  end
+
+  def random_word(n, word_size) do
+    data = for _ <- word_size, do: random_letter(n)
+    %__MODULE__{braid_size: n, bits: bits_for(n), data: data}
   end
 
   @doc "Free reduction: cancel adjacent inverse pairs."
@@ -58,13 +67,25 @@ defmodule Braid do
   defp do_reduce([l | rest], stack),
     do: do_reduce(rest, [l | stack])
 
-  def compose(%__MODULE__{bits: l_bits} = left, %__MODULE__{bits: r_bits} = right)
-      when l_bits == r_bits do
-    data = compose(as_list(left), as_list(right)) |> :binary.list_to_bin()
-    %__MODULE__{bits: l_bits, data: data}
+  @spec compose(t(), t()) :: t()
+  def compose(
+        %__MODULE__{braid_size: l_size, bits: l_bits} = left,
+        %__MODULE__{braid_size: r_size} = right
+      )
+      when l_size == r_size do
+    list_l = as_list(left)
+    list_r = as_list(right)
+    data = compose(list_l, list_r)
+
+    bitstring_data =
+      for letter <- data, into: <<>> do
+        <<letter::size(l_bits)>>
+      end
+
+    %__MODULE__{braid_size: l_size, bits: l_bits, data: bitstring_data}
   end
 
-  def compose(%__MODULE__{bits: l_bits} = left, %__MODULE__{bits: r_bits} = right),
+  def compose(%__MODULE__{}, %__MODULE__{}),
     do: raise("Unable to operate between Braids of different bit_sizes")
 
   def compose(left, right) when is_list(left) and is_list(right) do
@@ -77,4 +98,26 @@ defmodule Braid do
        do: remove_leading_inverses(l_tail, r_tail)
 
   defp remove_leading_inverses(left, right), do: {left, right}
+
+  @spec invert_letter(bitstring() | number(), number() | none()) :: bitstring()
+  def invert_letter(letter_data, letter_size \\ nil)
+  def invert_letter(letter_data, nil), do: invert_letter(letter_data, bit_size(letter_data))
+
+  def invert_letter(letter_data, letter_size) when is_bitstring(letter_data) do
+    <<letter_repr::size(^letter_size)>> = letter_data
+    invert_letter(letter_repr, letter_size)
+  end
+
+  def invert_letter(letter_repr, letter_size) when is_number(letter_repr) do
+    <<bxor(letter_repr, 1)::size(letter_size)>>
+  end
+
+  def invert(%__MODULE__{bits: bits, data: data}) do
+    inverted_letter_data =
+      for <<letter::size(^bits) <- data>>, reduce: <<>> do
+        acc -> <<invert_letter(letter, bits)::bitstring, acc::bitstring>>
+      end
+
+    %__MODULE__{bits: bits, data: inverted_letter_data}
+  end
 end

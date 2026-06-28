@@ -25,15 +25,9 @@ defmodule GroupDefinitions.BraidSet do
   def apply_operation(left, right, _ \\ [])
 
   def apply_operation(left, right, _) do
-    {reverse_left, right} = left |> Enum.reverse() |> remove_inverses(right)
-    Enum.reverse(reverse_left) ++ right
+    Braid.compose(left, right)
   end
 
   @impl true
-  def apply_inverse(left, right, _ \\ []), do: nil
-
-  defp remove_inverses([l_head | l_tail], [r_head | r_tail]) when l_head == r_head,
-    do: remove_inverses(l_tail, r_tail)
-
-  defp remove_inverses(left, right), do: {left, right}
+  def apply_inverse(left, right, _ \\ []), do: Braid.compose(left, right) |> Braid.invert()
 end
