@@ -6,7 +6,16 @@ defmodule GroupDefinitions.Definition do
   """
   @typedoc "denotes an element that must of the group's set"
   @type element :: term()
-  @callback apply(left :: element(), right :: element(), base :: element(), opts :: list()) ::
+  @type key_handler :: struct()
+
+  @callback new(input :: list()) :: key_handler()
+
+  @callback apply_operation(
+              left :: element(),
+              right :: element(),
+              base :: element(),
+              opts :: list()
+            ) ::
               element()
   @callback apply_inverse(
               left :: element(),
