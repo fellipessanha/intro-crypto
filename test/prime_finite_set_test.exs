@@ -23,4 +23,15 @@ defmodule EncryptionTest do
     assert alice_key.public != bob_key.public
     assert alice_key.private != bob_key.private
   end
+
+  test "sign and verify roundtrip returns true" do
+    alice_key = PrimeFiniteSet.new()
+    %{prime: prime, generator: generator} = alice_key.generator
+
+    message = "message"
+
+    signed = Encryption.sign(message, alice_key)
+
+    assert Encryption.verify(message, signed, prime, generator, alice_key.public) == true
+  end
 end

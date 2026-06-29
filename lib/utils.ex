@@ -8,5 +8,26 @@ defmodule Utils do
     do_pow_mod(rem(b * b, m), div(exp, 2), m, acc)
   end
 
+  @doc """
+  Fast modular inverse. modulus **must be a prime number**.
+  """
   def modular_inverse(value, modulus), do: pow_mod(value, modulus - 2, modulus)
+
+  @doc """
+  General modular inverse. Works for every number but is considerably slower
+  """
+  def general_modular_inverse(value, modulus) do
+    {g, x, _} = extended_gcd(Integer.mod(value, modulus), modulus)
+
+    if g != 1,
+      do: raise(ArgumentError, "#{value} has no inverse mod #{modulus}"),
+      else: Integer.mod(x, modulus)
+  end
+
+  defp extended_gcd(0, b), do: {b, 0, 1}
+
+  defp extended_gcd(a, b) do
+    {g, x, y} = extended_gcd(rem(b, a), a)
+    {g, y - div(b, a) * x, x}
+  end
 end
