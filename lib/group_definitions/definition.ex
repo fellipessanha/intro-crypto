@@ -18,6 +18,7 @@ defmodule GroupDefinitions.Definition do
               opts :: list()
             ) ::
               element()
+
   @callback apply_inverse(
               left :: element(),
               right :: element(),
