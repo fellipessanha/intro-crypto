@@ -37,4 +37,8 @@ defmodule GroupDefinitions.PrimeFiniteSet do
   @impl true
   def apply_inverse(base, exp, prime: prime),
     do: Utils.pow_mod(base, exp, prime) |> Utils.modular_inverse(prime)
+
+  def get_shared_secret(private, public, prime) do
+    apply_operation(public, private, prime: prime)
+  end
 end
