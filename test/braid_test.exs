@@ -65,7 +65,7 @@ defmodule BraidTest do
 
     %Braid{braid_size: ^braid_size, bits: bits, data: data} = braid
 
-    assert bit_size(data) |> rem(braid_size) == bits
+    assert bit_size(data) |> div(bits) == word_size
     assert Braid.free_reduce(braid) == braid
   end
 end

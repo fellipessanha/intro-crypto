@@ -18,7 +18,7 @@ defmodule Braid do
 
   def bits_for(_), do: 1
 
-  defp as_list(%__MODULE__{bits: bits, data: data}) do
+  def as_list(%__MODULE__{bits: bits, data: data}) do
     for <<letter::size(^bits) <- data>>, do: letter
   end
 
@@ -48,14 +48,20 @@ defmodule Braid do
           value = :rand.uniform(n) - 1
           <<value::size(n_bits)>>
 
-        <<last::size(^n_bits)>> ->
+        acc ->
+          last =
+            case acc do
+              <<last::size(^n_bits)>> -> last
+              <<last::size(^n_bits), _::bitstring>> -> last
+            end
+
           value =
             case :rand.uniform(n) - 2 do
               x when bxor(x, 1) == last -> n - 1
               x -> x
             end
 
-          <<value::size(n_bits)>>
+          <<value::size(n_bits), acc::bitstring>>
       end
 
     %__MODULE__{braid_size: n, bits: n_bits, data: data}
@@ -75,11 +81,13 @@ defmodule Braid do
     %__MODULE__{bits: bits, braid_size: braid_size, data: out}
   end
 
-  defguard inverse_letter?(left, right) when bxor(left, right) == 1
+  defguard is_inverse_letter(left, right) when bxor(left, right) == 1
+  def inverse_letter?(left, right) when is_inverse_letter(left, right), do: true
+  def inverse_letter?(_, _), do: false
 
   defp do_reduce([], acc), do: Enum.reverse(acc)
 
-  defp do_reduce([l | rest], [top | stack]) when inverse_letter?(l, top),
+  defp do_reduce([l | rest], [top | stack]) when is_inverse_letter(l, top),
     do: do_reduce(rest, stack)
 
   defp do_reduce([l | rest], stack),
@@ -112,7 +120,7 @@ defmodule Braid do
   end
 
   defp remove_leading_inverses([l_head | l_tail], [r_head | r_tail])
-       when inverse_letter?(l_head, r_head),
+       when is_inverse_letter(l_head, r_head),
        do: remove_leading_inverses(l_tail, r_tail)
 
   defp remove_leading_inverses(left, right), do: {left, right}
@@ -130,12 +138,12 @@ defmodule Braid do
     <<bxor(letter_repr, 1)::size(letter_size)>>
   end
 
-  def invert(%__MODULE__{bits: bits, data: data}) do
+  def invert(%__MODULE__{bits: bits, braid_size: braid_size, data: data}) do
     inverted_letter_data =
       for <<letter::size(^bits) <- data>>, reduce: <<>> do
         acc -> <<invert_letter(letter, bits)::bitstring, acc::bitstring>>
       end
 
-    %__MODULE__{bits: bits, data: inverted_letter_data}
+    %__MODULE__{bits: bits, braid_size: braid_size, data: inverted_letter_data}
   end
 end
