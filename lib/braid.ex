@@ -22,6 +22,38 @@ defmodule Braid do
     for <<letter::size(^bits) <- data>>, do: letter
   end
 
+  @doc """
+  Underlying permutation of the braid in the symmetric group S_n.
+
+  Each letter `sigma_i` (and its inverse) maps to the transposition that swaps
+  strands `i` and `i+1`. The result is the product of those transpositions read
+  left to right, returned as a 0-based list of length `braid_size`.
+
+  This is a homomorphism `B_n -> S_n`, so it is a canonical invariant: equal
+  braids (even with different letter sequences) share the same permutation, and
+  free reduction does not change it (a `sigma sigma^-1` pair contributes the
+  identity).
+  """
+  @spec permutation(t()) :: [non_neg_integer()]
+  def permutation(%__MODULE__{braid_size: n} = braid) do
+    identity = Enum.to_list(0..(n - 1))
+
+    for letter <- as_list(braid), reduce: identity do
+      perm ->
+        lo = div(letter, 2)
+        swap(perm, lo, lo + 1)
+    end
+  end
+
+  defp swap(list, i, j) do
+    vi = Enum.at(list, i)
+    vj = Enum.at(list, j)
+
+    list
+    |> List.replace_at(i, vj)
+    |> List.replace_at(j, vi)
+  end
+
   @spec new(pos_integer(), list()) :: t()
   def new(n, data) do
     braid_bitsize = bits_for(n)

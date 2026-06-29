@@ -68,4 +68,31 @@ defmodule BraidTest do
     assert bit_size(data) |> div(bits) == word_size
     assert Braid.free_reduce(braid) == braid
   end
+
+  test "permutation of the empty word is the identity" do
+    {:ok, braid} = Braid.new(4, [])
+    assert Braid.permutation(braid) == [0, 1, 2, 3]
+  end
+
+  test "permutation of sigma_i swaps strands i and i+1" do
+    # sigma_1 -> letter 0, sigma_2 -> letter 2
+    {:ok, sigma_1} = Braid.new(4, [0])
+    {:ok, sigma_2} = Braid.new(4, [2])
+
+    assert Braid.permutation(sigma_1) == [1, 0, 2, 3]
+    assert Braid.permutation(sigma_2) == [0, 2, 1, 3]
+  end
+
+  test "a letter and its inverse map to the same permutation" do
+    {:ok, sigma_1} = Braid.new(4, [0])
+    {:ok, sigma_1_inv} = Braid.new(4, [1])
+
+    assert Braid.permutation(sigma_1) == Braid.permutation(sigma_1_inv)
+  end
+
+  test "permutation is unchanged by a free reduction" do
+    # sigma_1 followed by its inverse cancels to the identity permutation
+    {:ok, braid} = Braid.new(4, [0, 1])
+    assert Braid.permutation(braid) == [0, 1, 2, 3]
+  end
 end

@@ -1,32 +1,57 @@
 defmodule GroupDefinitions.BraidSet do
+  @moduledoc """
+  Ko–Lee style braid Diffie–Hellman over the braid group `B_n`.
+
+  Two parties share a public base braid `x`. Each party holds a secret braid `s`
+  drawn from one of two *commuting* subgroups and publishes `public = s·x·s⁻¹`.
+  Because the two subgroups touch disjoint strands their secrets commute, so both
+  parties recover the same shared element by conjugating the peer's public key
+  with their own secret.
+
+  See `BraidEncryption` for how the shared element is turned into key material.
+  """
   @behaviour GroupDefinitions.Definition
 
-  @default_braid_size 80
-  @default_word_count 20
-  @default_word_length 5
-  @default_private_key_word_length 50
+  alias GroupDefinitions.Definition
 
+  @default_braid_size 80
+  @default_word_length 50
+  @default_base_word_length 20
+
+  @doc """
+  Builds a party's key material.
+
+  `new/0` (or with a keyword list) builds the first party from the "left"
+  subgroup and freshly generates the shared public parameters (the base braid
+  `x` and the partition point `mid`). `new/1` given a peer `Definition` builds the
+  second party from the "right" subgroup, reusing those public parameters.
+  """
   @impl true
   def new(opts \\ [])
 
-  def new(opts) do
-    braid_size = Keyword.get(opts, :braid_size, @default_braid_size)
-    word_count = Keyword.get(opts, :word_count, @default_word_count)
-    word_length = Keyword.get(opts, :word_length, @default_word_length)
-    private_key_length = Keyword.get(opts, :private_key_length, @default_private_key_word_length)
-
-    new(braid_size, word_count, word_length, private_key_length)
+  def new(%Definition{generator: generator}) do
+    build(generator, right_range(generator))
   end
 
-  defp new(braid_size, word_count, word_length, private_key_length) do
-    generators = for _ <- 1..word_count, do: Braid.random_word(braid_size, word_length)
-    {private_key, reduced_private_key} = generate_private_key(private_key_length, generators)
-    public_key = generate_public_key(generators, reduced_private_key)
+  def new(opts) when is_list(opts) do
+    braid_size = Keyword.get(opts, :braid_size, @default_braid_size)
+    word_length = Keyword.get(opts, :word_length, @default_word_length)
+    base_word_length = Keyword.get(opts, :base_word_length, @default_base_word_length)
 
-    %GroupDefinitions.Definition{
-      generator: generators,
-      private: {private_key, reduced_private_key},
-      public: public_key
+    mid = div(braid_size, 2)
+    base = Braid.random_word(braid_size, base_word_length)
+
+    generator = %{base: base, mid: mid, braid_size: braid_size, word_length: word_length}
+    build(generator, left_range(generator))
+  end
+
+  defp build(%{base: base} = generator, range) do
+    secret = random_subgroup_word(generator, range)
+
+    %Definition{
+      generator: generator,
+      private: secret,
+      public: conjugate(secret, base)
     }
   end
 
@@ -38,45 +63,41 @@ defmodule GroupDefinitions.BraidSet do
   end
 
   @impl true
-  def apply_inverse(left, right, _ \\ []) do
+  def apply_inverse(_left, _right, _ \\ []) do
   end
 
-  defp parse_detailed_key(%{generator: generator, inverse: false}), do: generator
-  defp parse_detailed_key(%{generator: generator, inverse: true}), do: Braid.invert(generator)
+  @doc """
+  Shared element: the peer's public key conjugated by our own secret.
 
-  def generate_public_key(generators, private_key) do
-    for generator <- generators do
-      Braid.compose(private_key, generator) |> Braid.compose(Braid.invert(private_key))
-    end
+  Both parties arrive at the same group element because their secrets commute.
+  """
+  def get_shared_secret(my_secret, peer_public) do
+    conjugate(my_secret, peer_public) |> Braid.free_reduce()
   end
 
-  def generate_private_key(private_key_length, generators) do
-    private_key =
-      for _ <- 1..private_key_length do
-        {generator, idx} = generators |> Enum.with_index() |> Enum.random()
-        %{generator: generator, inverse: Enum.random([true, false]), idx: idx}
-      end
-
-    reduced_private_key =
-      for key_detail <- private_key, reduce: nil do
-        nil ->
-          parse_detailed_key(key_detail)
-
-        acc ->
-          value = parse_detailed_key(key_detail)
-          Braid.compose(acc, value)
-      end
-
-    {private_key, reduced_private_key}
+  # Conjugation `s·b·s⁻¹`.
+  defp conjugate(secret, braid) do
+    secret
+    |> Braid.compose(braid)
+    |> Braid.compose(Braid.invert(secret))
   end
 
-  def get_shared_secret({detailed_private_key, reduced_private_key}, public_key) do
-    public_part =
-      for %{index: idx, inverse: invert} <- detailed_private_key do
-        reference_braid = Enum.at(public_key, idx)
-        if invert, do: Braid.invert(reference_braid), else: reference_braid
+  # Strands `1..(mid-1)` (left) and `(mid+1)..(n-1)` (right) leave a gap at `mid`,
+  # so every left generator commutes with every right generator.
+  defp left_range(%{mid: mid}), do: 1..(mid - 1)
+  defp right_range(%{mid: mid, braid_size: n}), do: (mid + 1)..(n - 1)
+
+  # A random word using only generators `sigma_i` for `i` in `range`.
+  defp random_subgroup_word(%{braid_size: braid_size, word_length: word_length}, range) do
+    bits = Braid.bits_for(braid_size)
+
+    data =
+      for _ <- 1..word_length, into: <<>> do
+        i = Enum.random(range)
+        sign = Enum.random(0..1)
+        <<2 * (i - 1) + sign::size(bits)>>
       end
 
-    Braid.compose(public_part, reduced_private_key)
+    %Braid{braid_size: braid_size, bits: bits, data: data} |> Braid.free_reduce()
   end
 end
