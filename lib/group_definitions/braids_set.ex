@@ -76,7 +76,7 @@ defmodule GroupDefinitions.BraidSet do
   end
 
   # Conjugation `s·b·s⁻¹`.
-  defp conjugate(secret, braid) do
+  def conjugate(secret, braid) do
     secret
     |> Braid.compose(braid)
     |> Braid.compose(Braid.invert(secret))

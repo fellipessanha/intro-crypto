@@ -72,4 +72,40 @@ defmodule BraidEncryptionTest do
       BraidEncryption.encrypt(<<1, 2, 3>>, alice, bob.public)
     end
   end
+
+  test "sign/verify round-trips a valid signature" do
+    {alice, _} = key_pair()
+    msg = :crypto.strong_rand_bytes(16)
+    sig = BraidEncryption.sign(msg, alice)
+    assert BraidEncryption.verify(msg, sig, alice)
+  end
+
+  test "verification fails for a different message" do
+    {alice, _} = key_pair()
+    sig = BraidEncryption.sign("hello-world", alice)
+    refute BraidEncryption.verify("goodbye-world", sig, alice)
+  end
+
+  test "verification fails under the wrong public key" do
+    {alice, bob} = key_pair()
+    sig = BraidEncryption.sign("m", alice)
+    # alice's base, bob's public key -> should not verify
+    forged_signer = %{alice | public: bob.public}
+    refute BraidEncryption.verify("m", sig, forged_signer)
+  end
+
+  test "a tampered response bit breaks verification" do
+    {alice, _} = key_pair()
+    {:braid_sig, t, [{b, br} | rest]} = BraidEncryption.sign("m", alice)
+    forged = {:braid_sig, t, [{Bitwise.bxor(b, 1), br} | rest]}
+    refute BraidEncryption.verify("m", forged, alice)
+  end
+
+  test "round count is configurable" do
+    {alice, _} = key_pair()
+    sig = BraidEncryption.sign("m", alice, rounds: 8)
+    assert {:braid_sig, 8, resp} = sig
+    assert length(resp) == 8
+    assert BraidEncryption.verify("m", sig, alice)
+  end
 end
