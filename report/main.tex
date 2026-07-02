@@ -1,0 +1,308 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images`
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage[brazil]{babel}
+
+\title{Trabalho Prático - Criptografia}
+\author{Fellipe Souza Pessanha }
+\date{1$^o$ Junho de 2026}
+
+\newcommand\repoName{https://github.com/fellipessanha/intro-crypto}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}
+
+Neste trabalho é discutido o papel dos grupos de tranças em criptossistemas, como visto em~\cite{braidgroupcryptography}.
+
+É feito um estudo comparativo com a implementação de uma versão simplificada desse grupo nos algoritmo El Gamal\cite{elgamalorigin} e Diffie Helman\cite{diffie}, e é discutida a relevância histórica e aspectos interessantes da estrutura matemáticado grupo.
+
+A implementação pode ser encontrada em
+\texttt{fellipessanha/intro-crypto}\footnote{\href{\repoName}{\repoName}}
+na plataforma de colaboração de código Github.
+
+
+\section{O grupo das tranças}
+
+Grupos de tranças são baseados em tranças feitas pelo entrelaçar de fios em 3 dimensões, onde um fio pode cruzar o caminho de um outro fio adjacente de 2 maneiras distintas.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{braid_operation.png}
+    \caption{Ilustração das maneiras distintas que uma trança pode ser tomar com seu fio adjacente. Podemos ver, na figura, que uma é a operação invesa da outra}
+    \label{fig:braidLetterDefinition}
+\end{figure}
+
+Esse grupo é amplamente estudado em diversas áreas: mecânica de fluidos\cite{fluids}, mecânica quântica, misturas caóticas\cite{topMixing}, com diversas citações recentes, e foi encontrado para este trabalho enquanto  estudava grupos de nós, já que existem diversos homomorfismos interessantes entre essas duas classes.
+
+O uso desse grupo para criptografia foi proposto inicialmente em~\cite{AAG1999}, depois melhor estruturado e parametrizado em~\cite{AAG2001}, mas sua usabilidade foi erodida rapidamente por ataques que demonstravam as fraquezas nos criptossistemas propostos. Primeiramente~\cite{HofheinzSteinwandt2003} mostrou que ataques heurísticos conjugados poderiam quebrar os sistemas e, mais recentemente~\cite{MyasnikovUshakov2007} demonstrou que a eficácia alta de baseados em comprimento após inflação de parâmetros.
+
+Desde então, esses grupos não são amplamente usados na comunidade criptográfica, mas o seu estudo ainda é relevante no sentido de entender o que faz um bom cripossistema.
+
+\subsection{Estruturação matemática}
+
+O grupo das tranças é composto de \textit{tranças} -- ou \textit{palavras} --, compostas de \textit{operações} -- ou \textit{letras}.
+
+Uma letra é, como definido na figura~\ref{fig:braidLetterDefinition}, uma operação entre tranças adjacentes, em um conjunto de fitas de tamanho $N$.
+
+Uma letra geralmente é definida pelo símbolo $\sigma^\delta_i$, onde i é o número do par adjacente -- $0 \leq i < N$, e $\delta \in [1, -1]$, denotando se a operação é a padrão ou inversa.
+
+
+O aspecto abordado em criptossistemas de tranças é o da dificuldade em encontrar elementos conjugados, do aparente caos da composição de tranças, e do processo de encontrar uma forma canônica para uma determinada trança
+
+A composição de tranças é a operação do grupo, e funciona basicamente como uma concatenação das letras de cada uma, com o detalhe de que inversas seguidas se anulam. Por exemplo, a composição das palavras
+$\sigma_1 \sigma_2^{-1} \sigma_3 $ e $\sigma_3^{-1} \sigma_2 \sigma_2$ pode ser descrita por
+\begin{equation}
+    \sigma_1 \sigma_2^{-1} \sigma_3 \otimes  \sigma_3^{-1} \sigma_2 \sigma_2 =
+    \sigma_1 \sigma_2^{-1} \sigma_3 \sigma_3^{-1} \sigma_2 \sigma_2
+    \label{eq:non_canon_braid}
+\end{equation}
+
+Pode ser reduzida primeiro em 
+
+$$
+    \sigma_1 \sigma_2^{-1} \sigma_2 \sigma_2
+$$
+
+Que, por sua vez, pode ser reduzina na forma canônica(irredutível).
+
+\begin{equation}
+    \sigma_1 \sigma_2
+    \label{eq:canon_braid}
+\end{equation}
+
+\begin{figure}
+    \noindent
+    \hspace*{0.2083\textwidth}%
+    \begin{subfigure}{0.25\textwidth}
+        \includegraphics[width=\textwidth]{non_canon_braid.png}
+        \caption{Forma não canônica (equação~\ref{eq:non_canon_braid})}
+        \label{fig:non_canon_braid}
+    \end{subfigure}%
+    \hspace{0.12\textwidth}%
+    \begin{subfigure}{0.25\textwidth}
+        \includegraphics[width=\textwidth]{canon_braid.png}
+        \caption{Forma canônica (equação~\ref{eq:canon_braid})}
+        \label{fig:canon_braid}
+    \end{subfigure}
+    \caption{Diferentes representações para uma mesma trança canônica}
+\end{figure}
+
+O trança identidade pode ser definida por uma palavra nula, ou seja, nenhuma operação. A trança inversa é obtida invertendo cada letra, e invertendo a ordem das letras em uma palavra, como definido n equação~\ref{eq:inverse_definition}, para uma palavra de tamanho $N$
+
+\begin{equation}
+    \label{eq:inverse_definition}
+    \prod_{i=0}^{N-1} \sigma_i^{\delta} = \prod_{i=0}^{N-1} \sigma_{N-i}^{-\delta}
+\end{equation}
+
+O exemplo abaixo ilustra uma inversão:
+
+\[ (\sigma_1 \sigma_2^{-1} \sigma_3)^{-1} = \sigma_3^{-1} \sigma_2 \sigma_1^{-1} \]
+
+\section{Implementação Diffie~Helman e El~Gamal}
+
+Para o presente trabalho, foram desenvolvidos protocolos de geração e troca de chaves, encriptação, decriptação, assinatura, e verificação usando tanto grupos finitos gerados por números primos(sistema primo-finito), como um exemplo de base, como no grupo de tranças.
+
+\subsection{Geração de chaves}
+
+Em um sistema de chaves público-privadas, as chaves tem um papel crucial em todas as etapas. São usadas para cifrar documentos, decifrá-los, validá-los, etc.
+
+No sistema de primo-finito as chaves escolhidas foram as usuais, partindo um número primo $P$, e um gerador $G < P$ publicamente conhecidos.
+
+\begin{align}
+\label{eq:prime-key-definitions}
+        \alpha  &   \in \mathbb{Z}_P^{*}  \\
+        \beta   &   = G^{\alpha} (mod \space P)
+\end{align}
+
+Onde $\alpha$ é a chave \textbf{privada} e $\beta$ é a chave \textbf{pública}
+
+No grupo das tranças, essas definições são um pouco mais elaboradas. Dado um tamanho fixo de trança $N$, um tamanho fixo de palavras $L$, e um número de palavras $M$ publicamente conhecidos, conseguimos montar um conjunto de palavras $W_i$ de tamanhos fixos denomidado de \textbf{geradores}, definidos por 
+
+\begin{align}
+\label{eq:braid_generator_definition}
+    W_i = \sigma_{i_0}^{\delta_0} ... \sigma_{i_L}^{\delta_L} , \space i_j \in \{0, ..., N-1\} \forall j \leq L\\
+    G = \{W_{0}, ..., W_{M}\}
+\end{align}
+
+Definindo um número de palavras $P$, e um comprimento fixo de elementos de geradores $H$, dos quais são compostos uma chave, conseguimos montar o conjunto de chaves pública($K_b$) e privada($K_v$), e o auxiliar $K_r$, a composição ordenada de todas os elementos da chave privada.
+
+\begin{align}
+\label{eq:braid_key_definition}
+    p_i = W_{i_0} \otimes ... \otimes W_{i_P}, \space W_i \in G \\
+    K_v = \{p_0, ..., p_P\} \\
+    K_r = p_0 \otimes ... \otimes ... p_P \\
+    K_b = \{K_r W_0 K_r^{-1}, ..., K_r W_M K_r^{-1}\}
+\end{align}
+
+O chave pública é, em resumo, cada elemento do conjunto de geradores $W_i$ sendo composto à esquerda por $K_r$, e à direita por $K_r^{-1}$.
+
+\subsection{Segredo Compartilhado}\label{sec:shared_secret}
+
+Para que os algoritmos funcionassem, é preciso que haja uma maneira de derivar um segredo público a partir de uma troca de chaves.
+Nesses exemplos, chamaremos o emissor de uma mensagem de Alice, e o receptor de Bob, e usaremos as letras $a$ e $b$ para especificarmos suas variáveis, e usaremos $S$ para denotar o segredo compartilhado
+
+No caso do sistema primo-finito, a derivação do segredo compartilhado é trivial, baseado na comutatividade da operação de potenciação:
+
+\begin{align}
+    a_{public} = G^{a_{private}} \\
+    S = a_{public}^{b_{private}} = G^{a_{private}b_{private}}
+\end{align}
+
+Novamente, no caso do sistema baseado em grupos de tranças, esse segredo é relativamente mais difícil de se obter, visto a não comutatividade do conjunto.
+
+Já sabemos que a chave privada é um conjunto de composições sob cada elemento gerador, e que uma chave privada nada mais é do que uma conjunção de elementos do gerador. Note que, pela construção dos elementos da chave pública $a_{public} = \{a W_0 a^{-1}, ..., a W_M a^{-1}\}$, podemos ver que a composição de seus elementos gera uma composição de geradores similar à construção dos elementos originais.
+
+Bob pode, então, compor todos os elementos relativos aos geradores de sua chave privada para obter $aba^{-1}$, que pode ser multiplicado ao inverso de sua chave para obter-se $aba^{-1}b^{-1}$.
+
+Analogamente, Alice pode usar as chaves públicas de Bob para obter $bab^{-1}$, e compô-la com sua chave privada para obter $aba^{-1}b^{-1}$.
+
+Assim, o segredo compartilhado é definido por
+
+\begin{equation}
+\label{eq:braid_shared_secred}
+    aba^{-1}b^{-1}
+\end{equation}
+
+Aqui concluímos o detalhamento do procotolo Diffie Helman
+
+\subsection{Encriptação}
+
+No caso do sistema primo-finito, para cifrar uma mensagem $M$ deve-se escolher um inteiro $k \in \mathbb{Z}_P^*$, e calcular 
+
+$$ c_1 = G^k \space (mod \space P) $$
+$$ c_2 = M \cdot  b_{public}^k \space (mod \space P) $$
+
+No caso da implementação simplificada dos grupo de tranças, usamos o próprio segredo público em sua forma canônica, efetuamos um hash, e aplicamos um \texttt{xor}($\oplus$) na mensagem clara para obtermos sua forma cifrada.
+\begin{equation}
+\label{eq:braid_cyphering}
+    c = m \oplus \#(canon(aba^{-1}b^{-1}))
+\end{equation}
+
+\subsection{Desencriptação}
+
+No caso do sistema primo-finito, para decifrar uma mensagem $M$ a partir dos valores $c_1$ e $c_2$ basta tomarmos
+
+$$
+    M = c_2 \cdot (c_1^{b_{private}})^{-1}
+$$
+
+No caso da implementação simplificada dos grupo de tranças, usamos o fato da operação \texttt{xor} ser simétrica, e simplesmente reaplicamos a equação~\ref{eq:braid_cyphering}, obtendo o segredo compartilhado como visto na seção~\ref{sec:shared_secret}
+
+\subsection{Assinatura e Verificação}
+
+O processo de assinatura consiste em cifrar um determinado texto de maneira que fique evidente que apenas o possuidor daquela chave privada poderia tê-lo feito, e que pode ser conferido por qualquer entidade que tenha acesso às chaves públicas de quem assinou.
+
+Verificar diz respeito à checagem da validade de uma assinatura, em tese protegendo a conexão entre os pares de possíveis interceptadores de mensagens.
+
+Também foi implementado um sistema de assinatura e verificação na biblioteca produzida por esse trabalho, junto a testes unitários e benchmarks a respeito de seus desempenhos.
+
+\section{Implementação de Algoritmo de Cifra Simétrica}
+
+Para este trabalho, também foi implementado um criptossitema simétrico baseado em um parsing de tranças em algoritmos de permutação.
+
+O algoritmo funciona com chaves em formato de trança $W$ de $n$ fios, e contendo $L$ letras. A mensagem cifrada deve conter exatamente $n$ bits, e cada letra $\sigma_i$ denomina uma operação de swap entre os bits $i$ e $i + 1 \space (mod \space n)$. Sendo assim, a operação $\sigma_0$, quando operada na entrada \texttt{0b1000}, retorna o texto \texttt{0b0100}.
+
+É um algoritmo bastante geral e simplificado, e com pouco esforço é possível mostrar que qualquer operação de permutação pode ser descrita nesta forma, visto que:
+
+\begin{enumerate}[label=(\alph*)]
+    \item Tranças são componíveis, ou seja,
+    \[
+    W_0 \otimes W_1 =
+    \prod_{\alpha_0} \sigma
+    \space \otimes \space 
+    \prod_{\alpha_1} \sigma \space 
+    = \prod_{ \alpha_0 \cup \alpha_1} \sigma
+    \]
+    \item Com uma única trança, podemos levar um bit de uma posição $i$ arbitrária a qualquer outra posição $j$.
+    \[
+    W_{i\rightarrow j} = \prod_{i \leq k < j} \sigma_k
+    \]
+\end{enumerate}
+
+A escolha de bits para a operação é completamente arbitrária, e podemos substituir o alvo para qualquer quantidade de bits.
+
+Tomando essa escolha como bytes e uma trança com $C$, para uma mensagem que utiliza $C$ caracteres, podemos aplicar a cifragem de permutação ao próprio conjunto de caracteres e usar essa nova matriz como uma matriz de substituição.
+
+Com isso, conseguiríamos efetuar qualquer tipo de cifragem arbitrária, incluindo um AES.
+
+\subsection{Tamanho de chave}
+
+O tamanho de chaves é variável, e pode ser descrito através de:
+\begin{itemize}
+    \item Número de fios $n$
+    \item Tamanho de palavras $L$
+\end{itemize}
+
+Visto que precisamos armazenar $n$, e todas as palavras. O armazenamento total se torna, em bits:
+
+\begin{equation}
+    \label{eq:sym_cypher_size_complexity}
+    L \cdot \log(n) + \log(n)
+\end{equation}
+
+\subsection{Análise de Complexidade Temporal}
+
+O algoritmo consiste em uma sequência de \textit{swaps}, uma operação que troca valores guardados em endereços de memória.
+Essa operação normalmente é vista como constante, mas sabemos que, para números muito grandes, isso não é verdade. Portanto, podemos descrever a complexidade de tempo desse sistema como:
+
+\begin{equation}
+    \label{eq:sym_cypher_time_complexity}
+    L \cdot (n)
+\end{equation}
+
+\subsection{Forma canônica}
+
+Existe uma peculiaridade neste algoritmo, que é a de que existem diversas formas de realizar a mesma operação.
+Por esse motivo, o ideal seria reduzir as chaves ao tamanho mínimo, que seria sua forma canônica. garantindo assim que a sua chave terá menor tamanho possível, minimizando um dos pontos potencialmente negativos deste algoritmo.
+
+\section{Avaliações de desempenho}
+
+Abaixo podemos ver as tabelas de comparação de desempenho pelos diferentes parâmetros de cada grupo, por Encriptação, Decriptação, Assinatura, e Verificação.
+
+Podemos ver os criptossitemas baseados grupos de tranças têm a clara desvantagem de possuirem chaves públicas bem maiores que seus equivalentes
+
+No caso dos grupos de tranças, o número escolhido para representar o tamanho de uma solução foi o número de fios por representar melhor a escalabilidade do algoritmo em todas as etapas, apesar de ter uma relação logarítmica com o tamanho das chaves resultantes de sua escolha.
+
+\include{benchmark_tables}
+
+As implementações podem ser verificadas na estrutura de testes do repositório, onde garantias de corretude são verificadas para todas as etapas do processo.
+
+Para tanto, foram desenvolvidos testes unitários para as operações e pormenores de cada grupo, e testes de integração que testavam o fluxo inteiro de maneira randomizada, garantindo que os valores decriptados eram os mesmos valores originais.
+
+\section{Conclusão}
+
+Pode ser afirmado, a partir dos resultados preliminares, que essas implementações de Diffie~Helman e El~Gamal com grupos de tranças estão muito aquém de resultados uma implementação viável de algoritmos de criptografia.
+
+Esses algoritmos dependem de chaves muito grandes, demoram demasiadamante quando comparados com o grupo mais simples, e ainda apresentam um pior desempenho de segurança.
+
+A implementação tem, portanto, um alto valor educativo, ensinando bastante do contexto histórico do grupo de tranças, e apresentando um grupo algébrico bastante inusitada, partindo de premissas muito simples.
+
+O repositório contendo implementação, testes, e o código fonte deste trabalho pode ser encontrado em \href{\repoName}{\repoName}
+
+\section{Uso de IA}
+
+Durante o curso deste trabalho, IAs foram usadas das seguintes maneiras:
+
+\begin{itemize}
+    \item Consulta para ter ideias a respeito de temas
+    \item Debugging de código
+    \item Consulta para simplificação de implementação de grupos de tranças
+    \item Implementação dos benchmarks
+    \item Implementação de testes pontuais
+    \item Consulta de sagurança de criptossitemas
+    \item Geração de tabelas \LaTeX
+\end{itemize}
+
+\newpage
+\bibliographystyle{plain} % We choose the "plain" reference style
+\bibliography{references} % Entries are in the refs.bib file
+
+\end{document}

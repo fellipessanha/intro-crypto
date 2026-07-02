@@ -25,3 +25,6 @@ el_gamex-*.tar
 # Generated benchmark output (CSVs).
 /benchmarks/out/
 
+/report/main.*
+/report/*.aux
+!/report/main.tex
